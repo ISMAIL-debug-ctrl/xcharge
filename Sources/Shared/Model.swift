@@ -27,8 +27,6 @@ struct Settings: Codable, Equatable {
     var autoDischarge = false       // if plugged in above the limit, drain down to it
     var stopChargingOnSleep = true  // the classic "limit ignored overnight" fix
     var stayAwakeUntilLimit = true  // keep the Mac awake while it charges up to the limit
-    var heatProtection = true
-    var heatLimitC = 35.0
     var holdHours = 1.0             // calibration hold at 100%
 
     /// Settings arrive from a user-writable file; never trust their ranges.
@@ -36,7 +34,6 @@ struct Settings: Codable, Equatable {
         var s = self
         s.limit = min(100, max(20, s.limit))
         s.sailing = min(20, max(1, s.sailing))
-        s.heatLimitC = s.heatLimitC.isFinite ? min(45, max(30, s.heatLimitC)) : 35
         s.holdHours = s.holdHours.isFinite ? min(4, max(0.25, s.holdHours)) : 1
         return s
     }

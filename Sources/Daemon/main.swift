@@ -140,6 +140,10 @@ final class Daemon {
     var assertion: IOPMAssertionID = 0
     var assertionType = ""
     let inhibitor = ChargeInhibitor()
+    /// Built-in safety, not a setting: charging pauses only if the battery reaches a dangerous
+    /// temperature, and resumes once it is 5° cooler. Normal use stays far below this.
+    static let dangerTempC = 50.0
+    var overheated = false
     var nativeLimit = -2                 // macOS's own Charge Limit as last read (-1 = unavailable)
     var nativeChecked = Date.distantPast
 
@@ -218,7 +222,6 @@ final class Daemon {
     func decide(_ b: Battery) -> (Bool, Bool) {
         let limit = settings.limit
         let plugged = b.plugged || SMC.adapterOff
-        let hot = settings.heatProtection && b.tempC >= settings.heatLimitC
 
         switch state.mode {
         case .topUp:
@@ -262,10 +265,7 @@ final class Daemon {
         }
         // The gauge often reads 1–2% high after the Mac rests; don't flip to battery for that — stay on the plug.
         let drain = settings.autoDischarge && plugged && b.percent > limit + 2
-        if hot && !inhibit {
-            inhibit = true
-            message = String(format: "Too hot (%.0f°C) — paused", b.tempC)
-        } else if drain {
+        if drain {
             message = "Above limit — discharging to \(limit)%"
         } else if !plugged {
             message = "On battery"
@@ -341,16 +341,28 @@ final class Daemon {
         handleCommand(b)
         let nativeHolds = syncNativeLimit()
         var (inhibit, drain) = decide(b)
+        if b.tempC >= Self.dangerTempC { overheated = true } else if b.tempC < Self.dangerTempC - 5 { overheated = false }
         if nativeHolds {
             // macOS stops at the limit by itself; we step in for heat, and as a guard if macOS
             // ever charges past its own limit (it can override it, e.g. while it calibrates the battery).
             let overshoot = b.charging && b.percent > settings.limit
             if overshoot && !inhibitor.active { log("macOS charging past its \(settings.limit)% limit — XCharge stops it") }
-            inhibit = (settings.heatProtection && b.tempC >= settings.heatLimitC) || overshoot
-                || (inhibitor.active && b.percent > settings.limit)
+            inhibit = overshoot || (inhibitor.active && b.percent > settings.limit)
         }
-        let cut = inhibitor.set(inhibit, charging: b.charging)
-        let adapterOff = drain || cut
+        if overheated {
+            inhibit = true
+            message = String(format: "Battery at %.0f°C — charging paused for safety", b.tempC)
+        }
+        let cutWanted = inhibitor.set(inhibit, charging: b.charging)
+        // Cutting the charger is only ever allowed to hold a limit the battery is already at
+        // (down to the sailing floor) or at a dangerous temperature — never at 20% or less.
+        let cut = cutWanted && (overheated ? b.percent > 20 : b.percent >= max(settings.limit - settings.sailing, 21))
+        var adapterOff = drain || cut
+        // Hard safety net: at 20% or less the charger is always connected, except while a
+        // calibration the user started runs its 100 → 10% step.
+        if b.percent <= 20 && !(state.mode == .calibration && state.calStep == .discharge10) {
+            adapterOff = false
+        }
         SMC.setAdapterOff(adapterOff)
 
         // Stay awake while draining (adapter off counts as battery power) or charging toward the limit.

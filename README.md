@@ -14,7 +14,8 @@ Keeping a lithium battery at 100% all day wears it out faster. XCharge stops cha
 - **Top Up**: charge to 100% once (e.g. before a trip); turns off when you unplug
 - **Calibration mode**: 100% → 10% → 100% → hold → back to your limit, so the battery gauge re-learns its real capacity
 - **Stop charging while asleep**: closes the "limit ignored overnight" gap
-- **Stay awake until the limit is reached**, **heat protection**, **auto-discharge** above the limit
+- **Stay awake until the limit is reached**, **auto-discharge** above the limit
+- Built-in safety: charging pauses only if the battery reaches a dangerous 50°C, and the charger is never cut at 20% or less
 - Turn **macOS Optimized Battery Charging** off from the panel (it conflicts with any limit)
 - Live menu bar icon: charge level, limit line, charging bolt, and the percent
 - Battery health, cycle count, temperature and power draw (watts)

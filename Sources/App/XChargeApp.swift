@@ -443,12 +443,6 @@ struct PanelView: View {
             Toggle("Stop charging while asleep", isOn: $store.settings.stopChargingOnSleep)
             Toggle("Stay awake until limit is reached", isOn: $store.settings.stayAwakeUntilLimit)
             Toggle("Auto-discharge when above limit", isOn: $store.settings.autoDischarge)
-            HStack {
-                Toggle("Heat protection", isOn: $store.settings.heatProtection)
-                Spacer()
-                Stepper("\(Int(store.settings.heatLimitC))°C", value: $store.settings.heatLimitC, in: 30...45, step: 1)
-                    .disabled(!store.settings.heatProtection)
-            }
             Stepper("Sailing range: \(store.settings.sailing)%", value: $store.settings.sailing, in: 1...20)
                 .help("How far the charge may drift below the limit before topping up again. 1% keeps it steady.")
         }
